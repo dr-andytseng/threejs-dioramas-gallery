@@ -1,6 +1,6 @@
 # Three.js Dioramas Gallery
 
-Interactive single-file Three.js dioramas, organized by brief and model version.
+Interactive single-file Three.js dioramas generated with AI models, organized by brief and model version.
 
 **Live gallery:** https://dr-andytseng.github.io/threejs-dioramas-gallery/
 
