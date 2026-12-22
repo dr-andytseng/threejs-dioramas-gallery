@@ -18,6 +18,7 @@ Interactive single-file Three.js dioramas generated with AI models, organized by
 | Floating Pagoda Island | v1 | Qwen4-35B-A3B | [`animations/floating-pagoda-island_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/floating-pagoda-island_qwen4-35b-a3b-v1.html) |
 | Boston Zakim Bridge | v1 | Inkling-2-Mini | [`animations/boston-zakim-bridge_inkling-2-mini-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/boston-zakim-bridge_inkling-2-mini-v1.html) |
 | Sapphire Lake — The Gilded Spire | v1 | Qwen4-35B-A3B | [`animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html) |
+| Sapphire Lake — The Gilded Spire | v1 | SubQ Savant 1.4 | [`animations/sapphire-lake-gilded-spire_subq-savant-1.4-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-gilded-spire_subq-savant-1.4-v1.html) |
 | Sapphire Lake — The Tenshu at Dusk (Japanese Castle) | v1 | Qwen4-35B-A3B | [`animations/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.html) |
 | Sapphire Lake — The Meridian at Dusk (Chinese Gate) | v1 | Qwen4-35B-A3B | [`animations/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.html) |
 

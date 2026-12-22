@@ -10,6 +10,7 @@
 | Version | Model | File | Notes |
 |---|---|---|---|
 | v1 | Qwen4-35B-A3B | `animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html` |  |
+| v1 | SubQ Savant 1.4 | `animations/sapphire-lake-gilded-spire_subq-savant-1.4-v1.html` | Prompt sent 2026-12-22T03:38:41Z; completed 2026-12-22T03:57:43Z (~19m 2s) |
 
 #### Prompt
 ```text

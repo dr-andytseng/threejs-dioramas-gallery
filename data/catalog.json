@@ -116,6 +116,22 @@
       "thumbnail": "thumbnails/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.png",
       "status": "active",
       "notes": ""
+    },
+    {
+      "id": "sapphire-lake-gilded-spire__subq-savant-1.4__v1",
+      "briefId": "sapphire-lake-gilded-spire",
+      "title": "The Gilded Spire",
+      "version": "v1",
+      "model": {
+        "label": "SubQ Savant 1.4",
+        "name": "SubQ Savant 1.4",
+        "version": "unknown"
+      },
+      "createdDate": "2026-12-22",
+      "path": "animations/sapphire-lake-gilded-spire_subq-savant-1.4-v1.html",
+      "thumbnail": "thumbnails/sapphire-lake-gilded-spire_subq-savant-1.4-v1.png",
+      "status": "active",
+      "notes": "Generated via OpenCode subagent (opencode/subq-savant-1.4-free). Prompt sent 2026-12-22T03:38:41Z; completed 2026-12-22T03:57:43Z (~19m 2s)."
     }
   ]
 }
