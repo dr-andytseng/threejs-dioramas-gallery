@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Gilded Spire — Sapphire Lake</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1d1440; }
+  body { font-family: Georgia, 'Times New Roman', serif; }
+
+  #scene {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; opacity: 0; transition: opacity 2.2s ease;
+  }
+  #scene.ready { opacity: 1; }
+
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(22,10,38,0.22) 100%);
+  }
+
+  .grain {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    opacity: 0.085; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+  }
+
+  .caption {
+    position: fixed; left: 30px; bottom: 26px; z-index: 3; pointer-events: none;
+    color: #ffe6c4; text-shadow: 0 2px 14px rgba(25,8,40,0.75);
+    opacity: 0; transition: opacity 2s ease 0.6s;
+  }
+  .caption.ready { opacity: 1; }
+  .caption h1 {
+    font-size: 21px; font-weight: 500; letter-spacing: 0.24em; text-transform: uppercase;
+    color: #ffe9c9;
+  }
+  .caption h1 .gold { color: #ffcf7d; }
+  .caption p {
+    margin-top: 7px; font-style: italic; font-size: 13.5px; letter-spacing: 0.06em;
+    color: #f3d9c8; opacity: 0.88;
+  }
+
+  .hint {
+    position: fixed; right: 30px; bottom: 26px; z-index: 3; pointer-events: none;
+    color: #f6d9c0; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+    opacity: 0; transition: opacity 2s ease 1.4s; text-shadow: 0 1px 10px rgba(25,8,40,0.7);
+  }
+  .hint.ready { opacity: 0.72; }
+
+  .err {
+    position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    color: #ffe6c4; background: #241743; text-align: center; padding: 40px;
+    font-size: 16px; line-height: 1.7;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+<div class="caption" id="caption">
+  <h1>The <span class="gold">Gilded</span> Spire</h1>
+  <p>a sapphire lake at golden hour — cherry bloom &amp; autumn leaves</p>
+</div>
+<div class="hint" id="hint">drag to orbit · scroll to zoom</div>
+<div class="err" id="err"><div>The scene could not be loaded.<br/>Please check your connection and reload.</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+try { init(); } catch (e) {
+  console.error(e);
+  document.getElementById('err').style.display = 'flex';
+}
+
+function init() {
+  /* ---------------- renderer / scene / camera ---------------- */
+  const canvas = document.getElementById('scene');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x241743);
+
+  // environment map painted from a sunset sky, so gold picks up warm reflections
+  const envCanvas = document.createElement('canvas');
+  envCanvas.width = 1024; envCanvas.height = 512;
+  {
+    const ectx = envCanvas.getContext('2d');
+    const eg = ectx.createLinearGradient(0, 0, 0, 512);
+    eg.addColorStop(0.00, '#1a1236');
+    eg.addColorStop(0.34, '#3a2259');
+    eg.addColorStop(0.46, '#7d3c66');
+    eg.addColorStop(0.52, '#e0725a');
+    eg.addColorStop(0.55, '#ffc079');
+    eg.addColorStop(0.58, '#ffdc9e');
+    eg.addColorStop(0.62, '#4c3a63');
+    eg.addColorStop(1.00, '#0e0c1c');
+    ectx.fillStyle = eg;
+    ectx.fillRect(0, 0, 1024, 512);
+    const sun = ectx.createRadialGradient(640, 282, 0, 640, 282, 190);
+    sun.addColorStop(0, 'rgba(255,250,225,1)');
+    sun.addColorStop(0.18, 'rgba(255,214,150,0.85)');
+    sun.addColorStop(0.55, 'rgba(255,160,95,0.25)');
+    sun.addColorStop(1, 'rgba(255,150,90,0)');
+    ectx.fillStyle = sun;
+    ectx.fillRect(430, 72, 420, 420);
+  }
+  const envTex = new THREE.CanvasTexture(envCanvas);
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  envTex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(envTex).texture;
+  envTex.dispose();
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 600);
+  camera.position.set(7.0, 5.6, 37);
+
+  /* ---------------- lights ---------------- */
+  const hemi = new THREE.HemisphereLight(0xa068a8, 0x6a4436, 0.8);
+  scene.add(hemi);
+  const ambient = new THREE.AmbientLight(0x4a3a5a, 0.32);
+  scene.add(ambient);
+
+  // cool fill from the viewer's side so silhouettes keep their form
+  const fill = new THREE.DirectionalLight(0xa88ad0, 1.0);
+  fill.position.set(30, 14, 70);
+  scene.add(fill);
+
+  // warm light bouncing off the lake onto the cliff face
+  const bounce = new THREE.DirectionalLight(0xFF9A5A, 1.15);
+  bounce.position.set(0, -14, 26);
+  bounce.target.position.set(0, 2, -33);
+  scene.add(bounce, bounce.target);
+
+  // low grazing light for the cliff face below the castle
+  const cliffFill = new THREE.DirectionalLight(0xFFB086, 1.35);
+  cliffFill.position.set(14, 4, 58);
+  cliffFill.target.position.set(0, 1.2, -31);
+  scene.add(cliffFill, cliffFill.target);
+
+  const sunLight = new THREE.DirectionalLight(0xFFB46A, 2.1);
+  sunLight.position.set(52, 28, -112);
+  sunLight.target.position.set(0, 6, -25);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 220;
+  sunLight.shadow.camera.left = -70;
+  sunLight.shadow.camera.right = 70;
+  sunLight.shadow.camera.top = 70;
+  sunLight.shadow.camera.bottom = -40;
+  sunLight.shadow.bias = -0.0006;
+  scene.add(sunLight, sunLight.target);
+
+  const castleLight = new THREE.PointLight(0xFFB04A, 38, 62, 1.7);
+  castleLight.position.set(0, 9, -19);
+  scene.add(castleLight);
+
+  /* ---------------- painted backdrop (watercolour sky + mountains) ---------------- */
+  const backdropTex = makeBackdropTexture();
+  const backdrop = new THREE.Mesh(
+    new THREE.PlaneGeometry(920, 232),
+    new THREE.MeshBasicMaterial({ map: backdropTex, fog: false, side: THREE.DoubleSide })
+  );
+  backdrop.position.set(0, 82.5, -165);
+  scene.add(backdrop);
+
+  // full sky dome: gives the lake something luminous to reflect
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(420, 48, 28),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: {
+        cTop: { value: new THREE.Color(0x1d1538) },
+        cMid: { value: new THREE.Color(0x7c3a68) },
+        cLow: { value: new THREE.Color(0xffb877) },
+        cHorizon: { value: new THREE.Color(0xffd7a0) }
+      },
+      vertexShader: `
+        varying vec3 vWorld;
+        void main() {
+          vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 cTop; uniform vec3 cMid; uniform vec3 cLow; uniform vec3 cHorizon;
+        varying vec3 vWorld;
+        void main() {
+          float h = normalize(vWorld).y;
+          vec3 col = mix(cHorizon, cLow, smoothstep(0.0, 0.14, h));
+          col = mix(col, cMid, smoothstep(0.10, 0.42, h));
+          col = mix(col, cTop, smoothstep(0.40, 0.92, h));
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    })
+  );
+  scene.add(skyDome);
+
+  /* ---------------- sapphire lake (mirror-still reflector) ---------------- */
+  const water = new Reflector(new THREE.PlaneGeometry(340, 300), {
+    textureWidth: window.innerWidth * Math.min(window.devicePixelRatio, 2) * 0.6,
+    textureHeight: window.innerHeight * Math.min(window.devicePixelRatio, 2) * 0.6,
+    color: 0x4a79ad,
+    clipBias: 0.003
+  });
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, 0, -15);
+  scene.add(water);
+
+  // a whisper of sapphire over the mirror so the lake keeps its own colour
+  const waterTint = new THREE.Mesh(
+    new THREE.PlaneGeometry(340, 300),
+    new THREE.MeshBasicMaterial({
+      color: 0x31649f, transparent: true, opacity: 0.16,
+      depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  waterTint.rotation.x = -Math.PI / 2;
+  waterTint.position.set(0, 0.04, -15);
+  scene.add(waterTint);
+
+  // warm haze so the far shore melts into the sky
+  const mist = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeMistTexture(), color: 0xFFC79A,
+    transparent: true, opacity: 0.58, depthWrite: false, fog: false
+  }));
+  mist.position.set(0, 2.4, -150);
+  mist.scale.set(560, 30, 1);
+  scene.add(mist);
+
+  /* ---------------- headland: weathered cliff, grass crown, beach ---------------- */
+  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x6b4d55, roughness: 1, flatShading: true, envMapIntensity: 0.18 });
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x8a7f45, roughness: 1, flatShading: true, envMapIntensity: 0.18 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x5a4550, roughness: 1, flatShading: true, envMapIntensity: 0.2 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xc49a6c, roughness: 1, flatShading: true, envMapIntensity: 0.2 });
+
+  // per-facet tint so the rock and turf read as weathered surfaces
+  function facetColours(geo, hex, jitter) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const pos = g.attributes.position;
+    const arr = new Float32Array(pos.count * 3);
+    const base = new THREE.Color(hex);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i += 3) {
+      c.copy(base).offsetHSL((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.07, (Math.random() - 0.5) * jitter);
+      for (let k = 0; k < 3; k++) {
+        arr[(i + k) * 3] = c.r;
+        arr[(i + k) * 3 + 1] = c.g;
+        arr[(i + k) * 3 + 2] = c.b;
+      }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return g;
+  }
+    const grainTex = makeGrainTexture();
+  const ridgeFacetMat = ridgeMat.clone(); ridgeFacetMat.vertexColors = true; ridgeFacetMat.color.set(0xffffff); ridgeFacetMat.map = grainTex;
+  const grassFacetMat = grassMat.clone(); grassFacetMat.vertexColors = true; grassFacetMat.color.set(0xffffff); grassFacetMat.map = grainTex;
+  const sandFacetMat = sandMat.clone(); sandFacetMat.vertexColors = true; sandFacetMat.color.set(0xffffff); sandFacetMat.map = grainTex;
+
+  // push the ring outline in and out so the shore reads as weathered rock, not a drum
+  function weatherRing(geo, seed, amount) {
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const r = Math.hypot(v.x, v.z);
+      if (r > 0.01) {
+        const a = Math.atan2(v.z, v.x);
+        const n = Math.sin(a * 3 + seed) * 0.62
+                + Math.sin(a * 7 + seed * 2.1) * 0.26
+                + Math.sin(a * 13 + seed * 3.7) * 0.12;
+        v.x *= 1 + n * amount;
+        v.z *= 1 + n * amount;
+        v.y += n * amount * r * 0.35;
+      }
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const ridge = new THREE.Mesh(facetColours(weatherRing(new THREE.CylinderGeometry(17, 31, 2.2, 48, 1), 1.7, 0.05), 0xc6a8a4, 0.16), ridgeFacetMat);
+  ridge.scale.set(3.6, 1, 0.75);
+  ridge.position.set(0, 0.55, -33);
+  ridge.receiveShadow = true;
+  ridge.castShadow = true;
+  scene.add(ridge);
+
+  // pale pebble beach peeking above the waterline
+  const beach = new THREE.Mesh(facetColours(weatherRing(new THREE.CylinderGeometry(28.2, 31.0, 0.75, 48, 1), 4.3, 0.05), 0xe8c89e, 0.1), sandFacetMat);
+  beach.scale.set(3.6, 1, 0.66);
+  beach.position.set(0, 0.1, -33);
+  beach.receiveShadow = true;
+  scene.add(beach);
+
+  // grassy crown, ringed by bare rock
+  const grass = new THREE.Mesh(facetColours(weatherRing(new THREE.CylinderGeometry(15.4, 16.6, 0.5, 44, 1), 1.7, 0.035), 0xa89a58, 0.13), grassFacetMat);
+  grass.scale.set(3.6, 1, 0.75);
+  grass.position.set(0, 1.62, -33);
+  grass.receiveShadow = true;
+  scene.add(grass);
+
+  // boulders scattered along the shoreline
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2 + Math.random() * 0.3;
+    const rx = 92 + Math.random() * 10, rz = 69 + Math.random() * 8;
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8 + Math.random() * 1.9, 0), rockMat);
+    boulder.position.set(Math.cos(a) * rx, 0.15 + Math.random() * 1.1, -33 + Math.sin(a) * rz);
+    boulder.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    boulder.scale.set(1, 0.65 + Math.random() * 0.7, 1);
+    boulder.castShadow = true; boulder.receiveShadow = true;
+    scene.add(boulder);
+  }
+
+  /* ---------------- the golden castle ---------------- */
+  const gold = new THREE.MeshStandardMaterial({
+    color: 0xE5AC46, emissive: 0x8a5210, emissiveIntensity: 0.07,
+    metalness: 0.3, roughness: 0.52, envMapIntensity: 1.0
+  });
+  const goldDark = new THREE.MeshStandardMaterial({
+    color: 0xB4863E, emissive: 0x6a3c08, emissiveIntensity: 0.1,
+    metalness: 0.4, roughness: 0.52, envMapIntensity: 0.9
+  });
+  const windowMat = new THREE.MeshStandardMaterial({
+    color: 0xFFD08A, emissive: 0xFFA848, emissiveIntensity: 0.7, roughness: 0.5, envMapIntensity: 0.4
+  });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x1a1030, roughness: 0.9 });
+
+  const castle = new THREE.Group();
+
+  const add = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    castle.add(mesh);
+    return mesh;
+  };
+
+  // octagonal terrace
+  add(new THREE.Mesh(new THREE.CylinderGeometry(7.9, 8.6, 1.0, 8), goldDark), 0, 0.5, 0);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(8.05, 8.05, 0.14, 8), gold), 0, 1.05, 0);
+
+  // curtain wall with battlements
+  const wallR = 7.0;
+  add(new THREE.Mesh(new THREE.CylinderGeometry(wallR, wallR + 0.32, 2.8, 8, 1), goldDark), 0, 2.8, 0);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.3) continue;
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.75, 0.75), gold), Math.cos(a) * wallR, 4.58, Math.sin(a) * wallR);
+  }
+
+  // keep with corner buttresses
+  add(new THREE.Mesh(new THREE.BoxGeometry(6.2, 7.8, 5.2), gold), 0, 7.3, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 6.6, 1.15), goldDark), sx * 3.12, 6.7, sz * 2.62);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), goldDark), sx * 3.12, 10.25, sz * 2.62);
+  }
+  // keep battlements
+  for (let i = -3; i <= 3; i++) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.8), goldDark), i * 0.95, 11.55, 2.05);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.8), goldDark), i * 0.95, 11.55, -2.05);
+  }
+  for (let i = -2; i <= 2; i++) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.8), goldDark), 2.68, 11.55, i * 0.8);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.8), goldDark), -2.68, 11.55, i * 0.8);
+  }
+
+  // central tower, three tiers
+  add(new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.35, 15.6, 16), gold), 0, 11.8, 0);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.45, 0.45, 16), goldDark), 0, 19.85, 0);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.8, 3.4, 16), gold), 0, 21.7, 0);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.35, 16), goldDark), 0, 23.55, 0);
+  add(new THREE.Mesh(new THREE.ConeGeometry(2.25, 5.0, 16), gold), 0, 26.2, 0);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), goldDark), 0, 29.0, 0);
+  // finial pennant
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.0, 6), goldDark), 0, 30.0, 0);
+  const pennantMat = new THREE.MeshStandardMaterial({ color: 0xD8484E, emissive: 0x6a1620, emissiveIntensity: 0.5, roughness: 0.8, side: THREE.DoubleSide });
+  const pennant = add(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75, 1, 1), pennantMat), 0.78, 30.5, 0);
+  pennant.rotation.y = Math.PI / 2;
+
+  // four corner turrets
+  const towerXZ = [[-4.75, -3.75], [4.75, -3.75], [-4.75, 3.75], [4.75, 3.75]];
+  for (const [tx, tz] of towerXZ) {
+    add(new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.24, 10.2, 12), gold), tx, 9.1, tz);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.34, 0.38, 12), goldDark), tx, 14.35, tz);
+    add(new THREE.Mesh(new THREE.ConeGeometry(1.55, 3.6, 12), gold), tx, 16.35, tz);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), goldDark), tx, 18.35, tz);
+  }
+
+  // arrow slits along the curtain wall so it isn't a plain drum
+  for (const ang of [-0.95, -0.32, 0.32, 0.95, Math.PI - 0.5, Math.PI + 0.5]) {
+    const rr = 7.15;
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.14), windowMat);
+    slit.position.set(Math.sin(ang) * rr, 3.55, Math.cos(ang) * rr);
+    slit.rotation.y = ang;
+    castle.add(slit);
+  }
+
+  // gatehouse
+  add(new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.5, 0.9), goldDark), 0, 3.2, 7.05);
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.0, 0.75), gold), -1.5, 3.9, 7.15);
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.0, 0.75), gold), 1.5, 3.9, 7.15);
+  // arched doorway
+  add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.5, 0.4), doorMat), 0, 2.55, 7.50);
+  const arch = add(new THREE.Mesh(new THREE.CircleGeometry(1.0, 18, 0, Math.PI), doorMat), 0, 3.80, 7.50);
+  arch.receiveShadow = false;
+  // steps down to the shore
+  add(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.34, 1.0), goldDark), 0, 1.0, 7.85);
+  add(new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.3, 1.1), goldDark), 0, 0.72, 8.35);
+  add(new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.28, 1.2), goldDark), 0, 0.46, 8.85);
+  // gate lamp
+  const gateLamp = new THREE.PointLight(0xFFB060, 26, 26, 2);
+  gateLamp.position.set(0, 4.2, 8.1);
+  castle.add(gateLamp);
+
+  // glowing windows (arched)
+  const winGeo = new THREE.BoxGeometry(0.62, 1.15, 0.16);
+  const winArchGeo = new THREE.CircleGeometry(0.31, 14, 0, Math.PI);
+  const addWindow = (x, y, z, rotY = 0) => {
+    const g = new THREE.Group();
+    const pane = new THREE.Mesh(winGeo, windowMat);
+    const top = new THREE.Mesh(winArchGeo, windowMat);
+    top.position.y = 0.575;
+    g.add(pane, top);
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    castle.add(g);
+  };
+  for (const wx of [-1.85, 0, 1.85]) { addWindow(wx, 6.4, 2.64); addWindow(wx, 9.1, 2.64); }
+  for (const [tx, tz] of towerXZ) {
+    const rotY = Math.atan2(tx, tz);
+    addWindow(tx + Math.sin(rotY) * 1.16, 10.4, tz + Math.cos(rotY) * 1.16, rotY);
+    addWindow(tx + Math.sin(rotY) * 1.16, 7.4, tz + Math.cos(rotY) * 1.16, rotY);
+  }
+  // tower slits
+  for (const y of [14.6, 16.8, 19.0, 21.2]) {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.85, 0.14), windowMat), 0, y, 2.28);
+  }
+  addWindow(0, 22.6, 1.74);
+
+  castle.position.set(0, 1.9, -33);
+  scene.add(castle);
+
+  /* ---------------- cherry trees (full pink bloom) ---------------- */
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3a2e, roughness: 0.95, flatShading: true, envMapIntensity: 0.2 });
+  const pinkPalette = [0xF7B6CE, 0xF294B4, 0xE87BA4, 0xFBD3E2];
+
+  function makeCherryTree(scale) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 3.1, 7), trunkMat);
+    trunk.position.y = 1.55; trunk.rotation.z = 0.05;
+    trunk.castShadow = true;
+    g.add(trunk);
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, 1.7, 5), trunkMat);
+      b.position.set((Math.random() - 0.5) * 1.4, 3.0, (Math.random() - 0.5) * 1.4);
+      b.rotation.set((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8);
+      b.castShadow = true;
+      g.add(b);
+    }
+    const foliage = new THREE.Group();
+    const blobs = 17 + Math.floor(Math.random() * 6);
+    for (let i = 0; i < blobs; i++) {
+      const r = 0.5 + Math.random() * 0.75;
+      const mat = new THREE.MeshStandardMaterial({
+        color: pinkPalette[Math.floor(Math.random() * pinkPalette.length)],
+        emissive: 0x7a2f52, emissiveIntensity: 0.1,
+        roughness: 0.95, envMapIntensity: 0.3
+      });
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * 1.95;
+      m.position.set(Math.cos(a) * rr, 3.35 + Math.random() * 2.4, Math.sin(a) * rr);
+      m.scale.set(1, 0.82, 1);
+      m.castShadow = true;
+      foliage.add(m);
+    }
+    // shadowed underside so the canopy has depth
+    for (let i = 0; i < 3; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb45f88, emissive: 0x5a2040, emissiveIntensity: 0.18, roughness: 1, envMapIntensity: 0.2 });
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7 + Math.random() * 0.5, 0), mat);
+      const a = Math.random() * Math.PI * 2, rr = 0.4 + Math.random() * 1.1;
+      m.position.set(Math.cos(a) * rr, 3.05 + Math.random() * 0.5, Math.sin(a) * rr);
+      m.scale.set(1.1, 0.7, 1.1);
+      m.castShadow = true;
+      foliage.add(m);
+    }
+    // a couple of deeper-pink accent blobs
+    for (let i = 0; i < 2; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xD96A96, emissive: 0x6a2a48, emissiveIntensity: 0.26, roughness: 0.95, envMapIntensity: 0.3 });
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7 + Math.random() * 0.5, 1), mat);
+      m.position.set((Math.random() - 0.5) * 2.2, 3.2 + Math.random() * 2.2, (Math.random() - 0.5) * 2.2);
+      m.castShadow = true;
+      foliage.add(m);
+    }
+    // sunlit cream tips
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xFBDCE8, emissive: 0x6a2a48, emissiveIntensity: 0.08, roughness: 1, envMapIntensity: 0.25 });
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 + Math.random() * 0.4, 1), mat);
+      const a = Math.random() * Math.PI * 2, rr = Math.random() * 1.5;
+      m.position.set(Math.cos(a) * rr, 4.7 + Math.random() * 1.5, Math.sin(a) * rr);
+      m.scale.set(1, 0.8, 1);
+      m.castShadow = true;
+      foliage.add(m);
+    }
+    g.add(foliage);
+    g.scale.setScalar(scale);
+    return g;
+  }
+
+  const treeSpots = [
+    [-14, 1.9, -28, 1.35], [15, 1.9, -30, 1.2], [-7, 1.9, -40, 1.05],
+    [9, 1.9, -40, 0.95], [24, 1.9, -33, 1.1], [-24, 1.9, -33, 0.9],
+    [-27, 1.9, -22, 1.85], [27, 1.9, -23, 1.6]
+  ];
+  for (const [tx, ty, tz, s] of treeSpots) {
+    const t = makeCherryTree(s);
+    t.position.set(tx, ty, tz);
+    t.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(t);
+  }
+
+  // scrub and stones across the sloping bank so it reads as a shore
+  const bankRockMat = new THREE.MeshStandardMaterial({ color: 0x8b7a66, roughness: 1, flatShading: true, envMapIntensity: 0.25 });
+  const bankShrubMat = new THREE.MeshStandardMaterial({ color: 0x5f7034, roughness: 1, flatShading: true, envMapIntensity: 0.2 });
+  const bankShrubDarkMat = new THREE.MeshStandardMaterial({ color: 0x44552a, roughness: 1, flatShading: true, envMapIntensity: 0.16 });
+  for (let i = 0; i < 80; i++) {
+    const bz = -33 + 11 + Math.random() * 14.5;
+    const bx = (Math.random() - 0.5) * 116;
+    const depth = (bz + 21) / 9;
+    const by = 0.35 + Math.max(0, Math.min(1, depth)) * 1.1;
+    const isRock = Math.random() < 0.26;
+    const m = isRock
+      ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 + Math.random() * 0.7, 0), bankRockMat)
+      : new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 + Math.random() * 0.85, 0), Math.random() < 0.45 ? bankShrubDarkMat : bankShrubMat);
+    m.position.set(bx, by, bz);
+    m.scale.set(1, isRock ? 0.7 : 0.55 + Math.random() * 0.35, 1);
+    m.rotation.y = Math.random() * 3;
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+  }
+  // a few tall tussocks
+  for (let i = 0; i < 26; i++) {
+    const bz = -33 + 13 + Math.random() * 11;
+    const bx = (Math.random() - 0.5) * 110;
+    const depth = (bz + 20) / 8;
+    const by = 0.5 + Math.max(0, Math.min(1, depth)) * 1.0;
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.3 + Math.random() * 0.25, 1.1 + Math.random() * 0.8, 5), bankShrubMat);
+    t.position.set(bx, by + 0.5, bz);
+    t.rotation.z = (Math.random() - 0.5) * 0.35;
+    t.castShadow = true;
+    scene.add(t);
+  }
+
+  // ragged hedge along the bank crest so the skyline is never a straight rule
+  for (let i = 0; i < 70; i++) {
+    const hx = (Math.random() - 0.5) * 132;
+    const hz = -33 + 10.4 + Math.random() * 3.2;
+    const hr = 0.5 + Math.random() * 1.15;
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(hr, 0), Math.random() < 0.2 ? bankRockMat : (Math.random() < 0.5 ? bankShrubDarkMat : bankShrubMat));
+    m.position.set(hx, 1.45 + hr * 0.3, hz);
+    m.scale.set(1.1, 0.65 + Math.random() * 0.5, 1);
+    m.rotation.y = Math.random() * 3;
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+  }
+
+  // low shrubs and tussocks to break up the grass
+  const shrubMat = new THREE.MeshStandardMaterial({ color: 0x55632f, roughness: 1, flatShading: true, envMapIntensity: 0.15 });
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = 16 + Math.random() * 44;
+    const sx = Math.cos(a) * rr * 1.0;
+    const sz = Math.sin(a) * rr * 0.34;
+    if (Math.abs(sx) < 9 && sz > -3) continue;
+    const shrub = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + Math.random() * 0.85, 0), shrubMat);
+    shrub.position.set(sx, 1.84 + Math.random() * 0.2, -33 + sz);
+    shrub.scale.set(1, 0.55 + Math.random() * 0.4, 1);
+    shrub.rotation.y = Math.random() * 3;
+    shrub.castShadow = true; shrub.receiveShadow = true;
+    scene.add(shrub);
+  }
+
+  // two rocky spires in the lake, each crowned with a cherry tree
+  function makeSpire(x, z, scale) {
+    const grp = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.9, 3.4, 9), ridgeMat);
+    rock.position.y = 1.7;
+    rock.castShadow = true; rock.receiveShadow = true;
+    grp.add(rock);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.35, 12), grassMat);
+    cap.position.y = 3.55;
+    cap.receiveShadow = true;
+    grp.add(cap);
+    const tree = makeCherryTree(scale);
+    tree.position.y = 3.7;
+    grp.add(tree);
+    grp.position.set(x, 0, z);
+    scene.add(grp);
+  }
+  makeSpire(-26, -6, 1.0);
+  makeSpire(24, -8, 0.9);
+
+  /* ---------------- particles: autumn leaves & cherry petals ---------------- */
+  const leafTex = makeLeafTexture();
+  const petalTex = makePetalTexture();
+
+  function makeLeafSystem(count, size, palette, fallMin, fallMax, swayAmp, speed) {
+    const geo = new THREE.PlaneGeometry(size, size * 1.7);
+    const mat = new THREE.MeshStandardMaterial({
+      map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, metalness: 0
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const items = [];
+    const c = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      items.push({
+        baseX: (Math.random() - 0.5) * 70,
+        baseZ: -42 + Math.random() * 68,
+        y: Math.random() * 19 + 0.5,
+        fall: fallMin + Math.random() * (fallMax - fallMin),
+        swayAmp: swayAmp * (0.6 + Math.random() * 0.8),
+        swaySpeed: speed * (0.6 + Math.random() * 0.8),
+        phase: Math.random() * Math.PI * 2,
+        rotSpeed: 0.8 + Math.random() * 1.6,
+        scl: 0.7 + Math.random() * 0.7
+      });
+      mesh.setColorAt(i, c.setHex(palette[Math.floor(Math.random() * palette.length)]));
+    }
+    mesh.instanceColor.needsUpdate = true;
+    mesh.castShadow = false;
+    scene.add(mesh);
+    return { mesh, items };
+  }
+
+  function makePetalSystem(count) {
+    const geo = new THREE.PlaneGeometry(0.42, 0.34);
+    const mat = new THREE.MeshStandardMaterial({
+      map: petalTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, metalness: 0
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const items = [];
+    const c = new THREE.Color();
+    const palette = [0xF8C8DC, 0xF4AECB, 0xFCE4EE, 0xEF9FBE];
+    for (let i = 0; i < count; i++) {
+      items.push({
+        baseX: (Math.random() - 0.5) * 66,
+        baseZ: -42 + Math.random() * 66,
+        y: Math.random() * 18 + 0.5,
+        fall: 0.22 + Math.random() * 0.35,
+        swayAmp: 1.6 + Math.random() * 1.8,
+        swaySpeed: 0.45 + Math.random() * 0.6,
+        phase: Math.random() * Math.PI * 2,
+        rotSpeed: 0.5 + Math.random() * 1.1,
+        scl: 0.7 + Math.random() * 0.7
+      });
+      mesh.setColorAt(i, c.setHex(palette[Math.floor(Math.random() * palette.length)]));
+    }
+    mesh.instanceColor.needsUpdate = true;
+    scene.add(mesh);
+    return { mesh, items };
+  }
+
+  const leaves = makeLeafSystem(85, 0.55, [0xE8863A, 0xD9A03F, 0xC95B3A, 0xB85C28, 0xE0B34A], 0.35, 0.75, 2.6, 0.85);
+  const petals = makePetalSystem(65);
+
+  // drifting leaves floating on the water
+  const floatGeo = new THREE.PlaneGeometry(0.5, 0.85);
+  const floatMat = new THREE.MeshStandardMaterial({
+    map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9
+  });
+  const floaters = new THREE.InstancedMesh(floatGeo, floatMat, 12);
+  floaters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const floatItems = [];
+  {
+    const c = new THREE.Color();
+    const palette = [0xE8863A, 0xD9A03F, 0xF4AECB];
+    for (let i = 0; i < 12; i++) {
+      floatItems.push({
+        x: (Math.random() - 0.5) * 90,
+        z: -18 + Math.random() * 90,
+        vx: 0.15 + Math.random() * 0.3,
+        phase: Math.random() * Math.PI * 2
+      });
+      floaters.setColorAt(i, c.setHex(palette[Math.floor(Math.random() * palette.length)]));
+    }
+    floaters.instanceColor.needsUpdate = true;
+  }
+  scene.add(floaters);
+
+  // distant birds
+  const birdTex = makeBirdTexture();
+  const birds = [];
+  for (let i = 0; i < 6; i++) {
+    const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: birdTex, color: 0x2a1a3a, transparent: true, depthWrite: false }));
+    b.position.set((Math.random() - 0.5) * 120, 22 + Math.random() * 14, -80 - Math.random() * 40);
+    b.scale.set(4 + Math.random() * 2.5, 2.2 + Math.random() * 1.4, 1);
+    b.userData = { vx: 1.1 + Math.random() * 0.9, phase: Math.random() * Math.PI * 2 };
+    birds.push(b);
+    scene.add(b);
+  }
+
+  /* ---------------- post-processing: soft bloom ---------------- */
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.26, 0.32, 0.9);
+  composer.addPass(bloom);
+
+  /* ---------------- controls ---------------- */
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(0, 6.4, -30);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance = 18;
+  controls.maxDistance = 60;
+  controls.minPolarAngle = 1.02;
+  controls.maxPolarAngle = 1.72;
+  controls.minAzimuthAngle = -0.55;
+  controls.maxAzimuthAngle = 0.55;
+  controls.enablePan = false;
+  controls.update();
+
+  /* ---------------- resize ---------------- */
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    const rt = water.getRenderTarget();
+    if (rt) rt.setSize(
+      window.innerWidth * Math.min(window.devicePixelRatio, 2) * 0.6,
+      window.innerHeight * Math.min(window.devicePixelRatio, 2) * 0.6
+    );
+  });
+
+  /* ---------------- animation ---------------- */
+  const clock = new THREE.Clock();
+  const dummy = new THREE.Object3D();
+
+  function updateParticles(sys, t, dt) {
+    for (let i = 0; i < sys.items.length; i++) {
+      const p = sys.items[i];
+      p.y -= p.fall * dt;
+      if (p.y < 0.35) {
+        p.y = 17 + Math.random() * 4;
+        p.baseX = (Math.random() - 0.5) * 70;
+        p.baseZ = -42 + Math.random() * 68;
+      }
+      const x = p.baseX + Math.sin(t * p.swaySpeed + p.phase) * p.swayAmp;
+      const z = p.baseZ + Math.cos(t * p.swaySpeed * 0.8 + p.phase) * p.swayAmp * 0.7;
+      dummy.position.set(x, p.y, z);
+      dummy.rotation.set(t * p.rotSpeed + p.phase, p.phase * 2, t * p.rotSpeed * 0.7);
+      dummy.scale.setScalar(p.scl);
+      dummy.updateMatrix();
+      sys.mesh.setMatrixAt(i, dummy.matrix);
+    }
+    sys.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    updateParticles(leaves, t, dt);
+    updateParticles(petals, t, dt);
+
+    // floating leaves on the water
+    for (let i = 0; i < floatItems.length; i++) {
+      const f = floatItems[i];
+      f.x += f.vx * dt;
+      if (f.x > 95) f.x = -95;
+      dummy.position.set(f.x, 0.09, f.z + Math.sin(t * 0.5 + f.phase) * 1.2);
+      dummy.rotation.set(-Math.PI / 2 + Math.sin(t * 0.8 + f.phase) * 0.06, 0, f.phase + Math.sin(t * 0.4 + f.phase) * 0.4);
+      dummy.scale.setScalar(0.85);
+      dummy.updateMatrix();
+      floaters.setMatrixAt(i, dummy.matrix);
+    }
+    floaters.instanceMatrix.needsUpdate = true;
+
+    // birds drift across the sky
+    for (const b of birds) {
+      b.position.x += b.userData.vx * dt;
+      b.position.y += Math.sin(t * 0.9 + b.userData.phase) * 0.008;
+      if (b.position.x > 130) b.position.x = -130;
+    }
+
+    // gentle shimmer on the castle glow
+    castleLight.intensity = 38 + Math.sin(t * 2.2) * 6;
+
+    controls.update();
+    composer.render();
+  }
+  animate();
+
+
+  // reveal
+  requestAnimationFrame(() => {
+    canvas.classList.add('ready');
+    document.getElementById('caption').classList.add('ready');
+    document.getElementById('hint').classList.add('ready');
+  });
+}
+
+/* ---------------- canvas painters ---------------- */
+
+function hexToRgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function shadeColor(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const clamp = v => Math.max(0, Math.min(255, v));
+  const r = clamp(((n >> 16) & 255) + amt);
+  const g = clamp(((n >> 8) & 255) + amt);
+  const b = clamp((n & 255) + amt);
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawMountainLayer(ctx, baseY, amp, color, blur, alpha, rimColor, pines) {
+  const p1 = Math.random() * 10, p2 = Math.random() * 10, p3 = Math.random() * 10;
+  const pts = [];
+  for (let x = -70; x <= 2120; x += 8) {
+    const y = baseY
+      - Math.sin(x * 0.0034 + p1) * amp * 0.52
+      - Math.sin(x * 0.0088 + p2) * amp * 0.34
+      - Math.sin(x * 0.021 + p3) * amp * 0.24
+      - Math.sin(x * 0.047 + p1 * 2.3) * amp * 0.1;
+    pts.push([x, y]);
+  }
+  const trace = c2 => {
+    c2.beginPath();
+    c2.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) c2.lineTo(pts[i][0], pts[i][1]);
+  };
+
+  // body
+  ctx.save();
+  try { ctx.filter = `blur(${blur}px)`; } catch (e) { /* unsupported */ }
+  ctx.globalAlpha = alpha;
+  trace(ctx);
+  ctx.lineTo(2120, 900); ctx.lineTo(-70, 900); ctx.closePath();
+  const g = ctx.createLinearGradient(0, baseY - amp, 0, 790);
+  g.addColorStop(0, color);
+  g.addColorStop(1, shadeColor(color, -30));
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+
+  // conifer silhouettes along the ridge
+  if (pines) {
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = shadeColor(color, -18);
+    for (let i = 4; i < pts.length - 4; i += 2) {
+      if (Math.random() > 0.55) continue;
+      const [px, py] = pts[i];
+      const h = 5 + Math.random() * 11, w = h * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(px, py - h);
+      ctx.lineTo(px + w, py + 1.5);
+      ctx.lineTo(px - w, py + 1.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // warm rim light from the setting sun
+  if (rimColor) {
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 2.4;
+    try { ctx.filter = 'blur(1.1px)'; } catch (e) { /* unsupported */ }
+    trace(ctx);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function makeBackdropTexture() {
+  const c = document.createElement('canvas');
+  c.width = 3072; c.height = 768;
+  const ctx = c.getContext('2d');
+  const W = 3072, H = 768;
+
+  // 1. watercolour sky: deep violet overhead -> amber at the horizon
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0.00, '#0f0b20');
+  sky.addColorStop(0.20, '#1a1235');
+  sky.addColorStop(0.30, '#241744');
+  sky.addColorStop(0.38, '#33204f');
+  sky.addColorStop(0.44, '#48275a');
+  sky.addColorStop(0.50, '#632e63');
+  sky.addColorStop(0.56, '#82386a');
+  sky.addColorStop(0.62, '#a4466c');
+  sky.addColorStop(0.68, '#c2566a');
+  sky.addColorStop(0.73, '#dd6c60');
+  sky.addColorStop(0.78, '#f2895a');
+  sky.addColorStop(0.82, '#ffa863');
+  sky.addColorStop(0.855, '#ffc176');
+  sky.addColorStop(0.90, '#ffd695');
+  sky.addColorStop(1.00, '#ffe9bb');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. watercolour blooms
+  const palette = ['#ffd79a', '#ff9d6a', '#e8788a', '#b5568f', '#7a4a94', '#4a2f6e', '#ffe8c8', '#ffffff'];
+  for (let i = 0; i < 190; i++) {
+    const x = Math.random() * W;
+    const y = Math.random() * H;
+    const r = 45 + Math.random() * 230;
+    const col = palette[Math.floor(Math.random() * palette.length)];
+    const a = 0.035 + Math.random() * 0.075;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, hexToRgba(col, a));
+    g.addColorStop(1, hexToRgba(col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * (1.4 + Math.random() * 1.0), r * (0.45 + Math.random() * 0.4), (Math.random() - 0.5) * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. soft horizontal cloud streaks, lit from below
+  for (let i = 0; i < 34; i++) {
+    const y = 300 + Math.random() * 380;
+    const w = 620 + Math.random() * 1500;
+    const h = 9 + Math.random() * 26;
+    const x = Math.random() * W - 300;
+    const warm = y > 420;
+    const col = warm ? '255,196,140' : '206,142,180';
+    const a = 0.04 + Math.random() * 0.07;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, w / 2);
+    g.addColorStop(0, `rgba(${col},${a})`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w / 2, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. faint stars in the upper violet
+  for (let i = 0; i < 110; i++) {
+    const x = Math.random() * W;
+    const y = Math.random() * 240;
+    const r = Math.random() * 1.8 + 0.4;
+    ctx.fillStyle = `rgba(255,240,220,${0.15 + Math.random() * 0.5})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 5. the setting sun, low and a little right of the castle
+  const sx = 1650, sy = 585;
+  const halo = ctx.createRadialGradient(sx, sy, 0, sx, sy, 250);
+  halo.addColorStop(0, 'rgba(255,238,200,0.72)');
+  halo.addColorStop(0.22, 'rgba(255,206,140,0.42)');
+  halo.addColorStop(0.55, 'rgba(255,168,105,0.16)');
+  halo.addColorStop(1, 'rgba(255,150,90,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(sx - 270, sy - 270, 540, 540);
+  const sunCore = ctx.createRadialGradient(sx, sy, 0, sx, sy, 56);
+  sunCore.addColorStop(0, '#fff6d8');
+  sunCore.addColorStop(0.55, '#ffeab0');
+  sunCore.addColorStop(0.86, '#ffd082');
+  sunCore.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.fillStyle = sunCore;
+  ctx.beginPath(); ctx.arc(sx, sy, 56, 0, Math.PI * 2); ctx.fill();
+
+  // 6. rolling mountains, far -> near (drawn over the sun)
+  drawMountainLayer(ctx, 646, 106, '#7d5789', 11, 0.58, 'rgba(255,200,165,0.4)', false);
+  drawMountainLayer(ctx, 661, 82, '#5d3d6d', 6, 0.74, 'rgba(255,182,145,0.38)', false);
+  drawMountainLayer(ctx, 678, 52, '#412a52', 2.2, 0.9, 'rgba(238,152,125,0.32)', true);
+
+  // 6b. fine grain so the gradient never bands
+  const grain = document.createElement('canvas');
+  grain.width = grain.height = 256;
+  const gctx = grain.getContext('2d');
+  const gimg = gctx.createImageData(256, 256);
+  for (let i = 0; i < gimg.data.length; i += 4) {
+    const v = 128 + (Math.random() - 0.5) * 90;
+    gimg.data[i] = gimg.data[i + 1] = gimg.data[i + 2] = v;
+    gimg.data[i + 3] = 255;
+  }
+  gctx.putImageData(gimg, 0, 0);
+  ctx.save();
+  ctx.globalAlpha = 0.035;
+  ctx.globalCompositeOperation = 'overlay';
+  const pat = ctx.createPattern(grain, 'repeat');
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  // 7. warm haze along the horizon
+  const haze = ctx.createLinearGradient(0, 505, 0, 712);
+  haze.addColorStop(0, 'rgba(255,208,175,0)');
+  haze.addColorStop(0.45, 'rgba(255,196,152,0.16)');
+  haze.addColorStop(0.72, 'rgba(255,206,150,0.30)');
+  haze.addColorStop(1, 'rgba(255,190,125,0)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 505, W, 210);
+
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeGrainTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c9c3b4';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256;
+    const r = 4 + Math.random() * 26;
+    const v = 150 + Math.random() * 105;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${v},${v},${v - 8},0.22)`);
+    g.addColorStop(1, `rgba(${v},${v},${v - 8},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(5, 3);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeMistTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(512, 128, 0, 512, 128, 512);
+  g.addColorStop(0, 'rgba(255,236,214,0.95)');
+  g.addColorStop(0.28, 'rgba(255,214,180,0.5)');
+  g.addColorStop(0.62, 'rgba(255,190,160,0.16)');
+  g.addColorStop(1, 'rgba(255,180,150,0)');
+  ctx.save();
+  ctx.translate(512, 128);
+  ctx.scale(1, 0.22);
+  ctx.translate(-512, -128);
+  ctx.fillStyle = g;
+  ctx.fillRect(-512, -600, 2048, 1600);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeLeafTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.translate(32, 32);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, -26);
+  ctx.bezierCurveTo(18, -14, 20, 8, 0, 26);
+  ctx.bezierCurveTo(-20, 8, -18, -14, 0, -26);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(0, 31); ctx.stroke();
+  ctx.strokeStyle = 'rgba(60,30,10,0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(0, 22); ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makePetalTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  const ctx = c.getContext('2d');
+  ctx.translate(24, 24);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, -17);
+  ctx.bezierCurveTo(13, -8, 11, 10, 0, 17);
+  ctx.bezierCurveTo(-11, 10, -13, -8, 0, -17);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 14); ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeBirdTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(6, 40);
+  ctx.quadraticCurveTo(20, 18, 32, 34);
+  ctx.quadraticCurveTo(44, 18, 58, 40);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+</script>
+</body>
+</html>

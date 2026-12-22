@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Three.js Dioramas Gallery</title>
+  <style>
+    :root { --bg:#0f1115; --panel:#171a21; --text:#eef2f7; --muted:#aab3c2; --line:#2a3140; --accent:#7cc7ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: linear-gradient(180deg,#0d1016,#141924); color: var(--text); }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 40px 20px 64px; }
+    h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: 0.01em; }
+    .sub { margin: 0 0 28px; color: var(--muted); line-height: 1.5; }
+    .toolbar { display:flex; gap:12px; flex-wrap:wrap; margin: 0 0 20px; }
+    input { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 260px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .card { background: rgba(23,26,33,.92); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .eyebrow { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+    .title { margin: 0 0 10px; font-size: 1.15rem; }
+    .meta { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .meta strong { color: #dbe6f5; font-weight: 600; }
+    .links { display:flex; gap:14px; flex-wrap:wrap; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .pill { display:inline-block; padding: 2px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:12px; margin-left:6px; }
+    .empty { color: var(--muted); padding: 24px 0; }
+    footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+    code { background:#10131a; padding:2px 6px; border-radius:6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Three.js Dioramas Gallery</h1>
+    <p class="sub">Interactive single-file Three.js scenes, organized by brief and model version. Each entry shows the model used to generate it.</p>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="Filter by title, brief, or model…" aria-label="Filter" />
+    </div>
+    <div id="grid" class="grid" aria-live="polite"></div>
+    <footer>
+      Add a new model version by dropping a new HTML file in <code>animations/</code> and adding an entry to <code>data/catalog.json</code>.
+    </footer>
+  </div>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const q = document.getElementById('q');
+    let items = [];
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function render() {
+      const term = q.value.trim().toLowerCase();
+      const filtered = items.filter(it => {
+        const hay = [it.title, it.briefTitle, it.series, it.model?.label, it.model?.name, it.version].join(' ').toLowerCase();
+        return !term || hay.includes(term);
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty">No matching entries.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(it => `
+        <article class="card">
+          <div class="eyebrow">${esc(it.series || it.briefId)}</div>
+          <h2 class="title">${esc(it.title)} <span class="pill">${esc(it.version || 'v?')}</span></h2>
+          <p class="meta">
+            <strong>Model:</strong> ${esc(it.model?.label || it.model?.name || 'Unknown')}<br />
+            <strong>Created:</strong> ${esc(it.createdDate || 'unknown')}<br />
+            <strong>Brief:</strong> ${esc(it.briefTitle || it.briefId)}
+          </p>
+          <div class="links">
+            <a href="${esc(it.path)}" target="_blank" rel="noopener">Open animation</a>
+            <a href="${esc(it.promptFile || '#')}" target="_blank" rel="noopener">Brief / prompt</a>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function main() {
+      try {
+        const res = await fetch('data/catalog.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const briefs = new Map((data.briefs || []).map(b => [b.id, b]));
+        items = (data.submissions || []).map(s => {
+          const b = briefs.get(s.briefId) || {};
+          return { ...s, briefTitle: b.title, series: b.series, promptFile: b.promptFile };
+        });
+        render();
+      } catch (err) {
+        grid.innerHTML = '<div class="empty">Could not load <code>data/catalog.json</code>. If you opened this file directly, use a local static server or GitHub Pages.<br><br>' + esc(err.message) + '</div>';
+      }
+    }
+
+    q.addEventListener('input', render);
+    main();
+  </script>
+</body>
+</html>

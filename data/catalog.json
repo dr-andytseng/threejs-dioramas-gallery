@@ -1,0 +1,121 @@
+{
+  "repo": {
+    "name": "threejs-dioramas-gallery",
+    "title": "Three.js Dioramas Gallery",
+    "description": "Interactive single-file Three.js scenes, organized by brief and model version."
+  },
+  "briefs": [
+    {
+      "id": "floating-pagoda-island",
+      "title": "Floating Pagoda Island",
+      "series": null,
+      "promptFile": "briefs/floating-pagoda-island.md"
+    },
+    {
+      "id": "boston-zakim-bridge",
+      "title": "Boston Zakim Bridge",
+      "series": null,
+      "promptFile": "briefs/boston-zakim-bridge.md"
+    },
+    {
+      "id": "sapphire-lake-gilded-spire",
+      "title": "The Gilded Spire",
+      "series": "sapphire-lake-series",
+      "promptFile": "briefs/sapphire-lake-series.md"
+    },
+    {
+      "id": "sapphire-lake-japanese-castle",
+      "title": "The Tenshu at Dusk (Japanese Castle)",
+      "series": "sapphire-lake-series",
+      "promptFile": "briefs/sapphire-lake-series.md"
+    },
+    {
+      "id": "sapphire-lake-chinese-gate",
+      "title": "The Meridian at Dusk (Chinese Gate)",
+      "series": "sapphire-lake-series",
+      "promptFile": "briefs/sapphire-lake-series.md"
+    }
+  ],
+  "submissions": [
+    {
+      "id": "floating-pagoda-island__qwen4-35b-a3b__v1",
+      "briefId": "floating-pagoda-island",
+      "title": "Floating Pagoda Island",
+      "version": "v1",
+      "model": {
+        "label": "Qwen4-35B-A3B",
+        "name": "Qwen4-35B-A3B",
+        "version": "unknown"
+      },
+      "createdDate": "unknown",
+      "path": "animations/floating-pagoda-island_qwen4-35b-a3b-v1.html",
+      "thumbnail": "thumbnails/floating-pagoda-island_qwen4-35b-a3b-v1.png",
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "boston-zakim-bridge__inkling-2-mini__v1",
+      "briefId": "boston-zakim-bridge",
+      "title": "Boston Zakim Bridge",
+      "version": "v1",
+      "model": {
+        "label": "Inkling-2-Mini",
+        "name": "Inkling-2-Mini",
+        "version": "unknown"
+      },
+      "createdDate": "unknown",
+      "path": "animations/boston-zakim-bridge_inkling-2-mini-v1.html",
+      "thumbnail": "thumbnails/boston-zakim-bridge_inkling-2-mini-v1.png",
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sapphire-lake-gilded-spire__qwen4-35b-a3b__v1",
+      "briefId": "sapphire-lake-gilded-spire",
+      "title": "The Gilded Spire",
+      "version": "v1",
+      "model": {
+        "label": "Qwen4-35B-A3B",
+        "name": "Qwen4-35B-A3B",
+        "version": "unknown"
+      },
+      "createdDate": "unknown",
+      "path": "animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html",
+      "thumbnail": "thumbnails/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.png",
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sapphire-lake-japanese-castle__qwen4-35b-a3b__v1",
+      "briefId": "sapphire-lake-japanese-castle",
+      "title": "The Tenshu at Dusk (Japanese Castle)",
+      "version": "v1",
+      "model": {
+        "label": "Qwen4-35B-A3B",
+        "name": "Qwen4-35B-A3B",
+        "version": "unknown"
+      },
+      "createdDate": "unknown",
+      "path": "animations/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.html",
+      "thumbnail": "thumbnails/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.png",
+      "status": "active",
+      "notes": ""
+    },
+    {
+      "id": "sapphire-lake-chinese-gate__qwen4-35b-a3b__v1",
+      "briefId": "sapphire-lake-chinese-gate",
+      "title": "The Meridian at Dusk (Chinese Gate)",
+      "version": "v1",
+      "model": {
+        "label": "Qwen4-35B-A3B",
+        "name": "Qwen4-35B-A3B",
+        "version": "unknown"
+      },
+      "createdDate": "unknown",
+      "path": "animations/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.html",
+      "thumbnail": "thumbnails/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.png",
+      "status": "active",
+      "notes": ""
+    }
+  ]
+}
