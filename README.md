@@ -15,11 +15,11 @@ Interactive single-file Three.js dioramas, organized by brief and model version.
 
 | Brief / Scene | Version | Model | File |
 |---|---|---|---|
-| Floating Pagoda Island | v1 | Qwen4-35B-A3B | `animations/floating-pagoda-island_qwen4-35b-a3b-v1.html` |
-| Boston Zakim Bridge | v1 | Inkling-2-Mini | `animations/boston-zakim-bridge_inkling-2-mini-v1.html` |
-| Sapphire Lake — The Gilded Spire | v1 | Qwen4-35B-A3B | `animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html` |
-| Sapphire Lake — The Tenshu at Dusk (Japanese Castle) | v1 | Qwen4-35B-A3B | `animations/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.html` |
-| Sapphire Lake — The Meridian at Dusk (Chinese Gate) | v1 | Qwen4-35B-A3B | `animations/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.html` |
+| Floating Pagoda Island | v1 | Qwen4-35B-A3B | [`animations/floating-pagoda-island_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/floating-pagoda-island_qwen4-35b-a3b-v1.html) |
+| Boston Zakim Bridge | v1 | Inkling-2-Mini | [`animations/boston-zakim-bridge_inkling-2-mini-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/boston-zakim-bridge_inkling-2-mini-v1.html) |
+| Sapphire Lake — The Gilded Spire | v1 | Qwen4-35B-A3B | [`animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-gilded-spire_qwen4-35b-a3b-v1.html) |
+| Sapphire Lake — The Tenshu at Dusk (Japanese Castle) | v1 | Qwen4-35B-A3B | [`animations/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-japanese-castle_qwen4-35b-a3b-v1.html) |
+| Sapphire Lake — The Meridian at Dusk (Chinese Gate) | v1 | Qwen4-35B-A3B | [`animations/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.html`](https://dr-andytseng.github.io/threejs-dioramas-gallery/animations/sapphire-lake-chinese-gate_qwen4-35b-a3b-v1.html) |
 
 ## Add a new version (same brief, different model)
 
@@ -38,10 +38,12 @@ git push
 
 ## Local preview
 
-The landing page loads `data/catalog.json` via `fetch`, so preview with a local static server (not by double-clicking `index.html`):
+The landing page (`index.html`) loads `data/catalog.json` via `fetch`, so preview it with a local static server (not by double-clicking `index.html`):
 
 ```bash
 python3 -m http.server 8765
 ```
 
 Then open http://127.0.0.1:8765/.
+
+You can also open any animation HTML file directly (no server needed): use **File → Open** in your browser, or double-click the `.html` file.
